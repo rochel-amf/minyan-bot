@@ -1,0 +1,21 @@
+{
+  "name": "minyan-whatsapp-bot",
+  "version": "1.0.0",
+  "description": "WhatsApp bot to find the nearest minyan by location and time",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^4.22.2",
+    "twilio": "^5.13.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

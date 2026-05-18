@@ -20,6 +20,16 @@ function buildResponse(message) {
   return twiml.toString();
 }
 
+const typeMap = {
+  "1": "Shacharis",
+  "2": "Mincha",
+  "3": "Mincha/Maariv",
+  "4": "any",
+  "shacharis": "Shacharis",
+  "mincha": "Mincha",
+  "maariv": "Mincha/Maariv",
+};
+
 app.post("/webhook", (req, res) => {
   const from = req.body.From;
   const body = (req.body.Body || "").trim().toLowerCase();
@@ -59,35 +69,18 @@ app.post("/webhook", (req, res) => {
     ));
   }
 
-  const session = getSession(from);
-
-  // Select prayer type
-  if (session.step === "select_type") {
-    const typeMap = {
-      "1": "Shacharis",
-      "2": "Mincha",
-      "3": "Mincha/Maariv",
-      "4": "any",
-      "shacharis": "Shacharis",
-      "mincha": "Mincha",
-      "maariv": "Mincha/Maariv",
-    };
-
+  // If user sends a number (1-4) — work even if session was lost
+  if (typeMap[body]) {
     const prayerType = typeMap[body];
-
-    if (!prayerType) {
-      return res.send(buildResponse(`Please reply with 1, 2, 3, or 4 to select a tefillah type.`));
-    }
-
-    session.prayerType = prayerType;
-    session.step = "await_location";
-
+    sessions[from] = { step: "await_location", prayerType };
     return res.send(buildResponse(
-      `📍 Please share your location so I can find the nearest minyan.\n\nIn WhatsApp: tap the *attachment (📎)* icon → *Location* → *Send Your Current Location*.`
+      `📍 Please share your location so I can find the nearest *${prayerType === "any" ? "upcoming" : prayerType}* minyan.\n\nIn WhatsApp: tap the *attachment (📎)* icon → *Location* → *Send Your Current Location*.`
     ));
   }
 
-  // Awaiting location
+  const session = getSession(from);
+
+  // Awaiting location reminder
   if (session.step === "await_location") {
     return res.send(buildResponse(
       `I'm still waiting for your location. 📍\n\nTap the attachment icon (📎) → *Location* → *Send Your Current Location*.`

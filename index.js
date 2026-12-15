@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const twilio = require("twilio");
 const { findNearestMinyanim } = require("./minyanFinder");
+const adBooking = require("./adBooking");
 
 const app = express();
 app.use(express.urlencoded({ extended: false }));
@@ -35,6 +36,15 @@ app.post("/webhook", (req, res) => {
   const body = (req.body.Body || "").trim().toLowerCase();
   const latitude = req.body.Latitude ? parseFloat(req.body.Latitude) : null;
   const longitude = req.body.Longitude ? parseFloat(req.body.Longitude) : null;
+
+  // BJL team phones: forwarded ads go to the ad booking system.
+  // They can still use the minyan finder by starting with "minyan".
+  const inMinyanFlow =
+    body.startsWith("minyan") ||
+    (latitude && longitude) ||
+    (sessions[from] && sessions[from].step !== "idle" && typeMap[body]);
+  if (!inMinyanFlow && adBooking.handle(req, res)) { sessions[from] = { step: "idle" }; return; }
+  if (body.startsWith("minyan")) sessions[from] = { step: "idle" };
 
   res.set("Content-Type", "text/xml");
 
@@ -94,4 +104,8 @@ app.post("/webhook", (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Minyan bot running on port ${PORT}`));
+app.get("/", (req, res) => res.send("ok")); // health check / wake-up
+app.listen(PORT, () => {
+  console.log(`Minyan bot running on port ${PORT}`);
+  adBooking.loadSenders();
+});

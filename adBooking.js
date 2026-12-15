@@ -95,6 +95,19 @@ function handle(req, res) {
   const raw = (req.body.Body || "").trim();
   const lower = raw.toLowerCase();
 
+  // Booking system -> WhatsApp to a registered team phone (e.g. a confirmed website request)
+  if (req.body && req.body.action === "notify") {
+    if (!enabled() || req.body.key !== BOOKING_KEY) { res.status(403).json({ ok: false, error: "not authorized" }); return true; }
+    const toPhone = String(req.body.to || "");
+    if (!adSenders.has(toPhone)) { res.status(400).json({ ok: false, error: "recipient is not a registered team phone" }); return true; }
+    const msg = { from: process.env.TWILIO_WHATSAPP_NUMBER, to: toPhone, body: String(req.body.body || "").slice(0, 1500) };
+    if (req.body.mediaUrl) msg.mediaUrl = [String(req.body.mediaUrl)];
+    client.messages.create(msg)
+      .then((m) => res.json({ ok: true, sid: m.sid }))
+      .catch((e) => res.status(500).json({ ok: false, error: e.message }));
+    return true;
+  }
+
   // One-time registration of a team phone: "register ads <key>"
   if (enabled() && lower === `register ads ${BOOKING_KEY}`.toLowerCase()) {
     res.set("Content-Type", "text/xml").send("<Response></Response>");

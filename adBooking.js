@@ -107,7 +107,7 @@ function handle(req, res) {
   if (!enabled() || !isAdSender(from)) return false;
 
   // Corrections to the pending ad: name / price / date / type / cancel / now / status
-  if (/^(name|price|date|time|when|type|email|phone|cancel|now|ok|okay|yes|log|done|status|help)\b/i.test(raw) && !buffers[from] && mediaFrom(req.body).length === 0) {
+  if (/^(package|deal|separate|name|price|date|time|when|type|email|phone|cancel|now|ok|okay|yes|log|done|status|help)\b/i.test(raw) && !buffers[from] && mediaFrom(req.body).length === 0) {
     res.set("Content-Type", "text/xml").send("<Response></Response>");
     callBooking({ action: "wa_fix", from, text: raw })
       .then((r) => reply(to, from, r.reply))

@@ -102,9 +102,27 @@ function handle(req, res) {
     if (!adSenders.has(toPhone)) { res.status(400).json({ ok: false, error: "recipient is not a registered team phone" }); return true; }
     const msg = { from: process.env.TWILIO_WHATSAPP_NUMBER, to: toPhone, body: String(req.body.body || "").slice(0, 1500) };
     if (req.body.mediaUrl) msg.mediaUrl = [String(req.body.mediaUrl)];
-    client.messages.create(msg)
-      .then((m) => res.json({ ok: true, sid: m.sid }))
-      .catch((e) => res.status(500).json({ ok: false, error: e.message }));
+    // Send, then watch the delivery status for up to ~25s. WhatsApp's 24-hour rule makes
+    // undeliverable messages fail a few seconds after sending; report that so the
+    // booking system can email the details instead.
+    (async () => {
+      try {
+        const m = await client.messages.create(msg);
+        let status = m.status, code = m.errorCode;
+        for (let i = 0; i < 5 && !["delivered", "read", "failed", "undelivered"].includes(status); i++) {
+          await new Promise((r) => setTimeout(r, 5000));
+          const f = await client.messages(m.sid).fetch();
+          status = f.status; code = f.errorCode;
+        }
+        if (status === "failed" || status === "undelivered") {
+          res.status(502).json({ ok: false, error: `WhatsApp didn't deliver it (${status}${code ? ", error " + code : ""})`, sid: m.sid });
+        } else {
+          res.json({ ok: true, sid: m.sid, status });
+        }
+      } catch (e) {
+        res.status(500).json({ ok: false, error: e.message });
+      }
+    })();
     return true;
   }
 
